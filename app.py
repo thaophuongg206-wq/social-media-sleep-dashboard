@@ -33,6 +33,13 @@ st.markdown(
         border-radius: 10px; padding: 0.55rem 1.8rem; font-weight: 600; border: none;
     }
     [data-testid="stAlert"] {border-radius: 12px; border: none;}
+    /* Dự phòng khi chưa có .streamlit/config.toml: đổi tông đỏ mặc định sang xanh dịu */
+    [data-testid="stApp"] {background: #F6F9FC;}
+    [data-testid="stSlider"], [data-testid="stMultiSelect"], [data-testid="stTabs"] [role="tablist"] {
+        filter: hue-rotate(215deg) saturate(0.75);
+    }
+    [data-testid="stFormSubmitButton"] button {background: #3B6A9A; color: #FFFFFF;}
+    [data-testid="stFormSubmitButton"] button:hover {background: #2F5A86; color: #FFFFFF;}
     [data-testid="stDataFrame"] {border: 1px solid #DCE7F1; border-radius: 12px; overflow: hidden;}
     </style>
     """,
