@@ -12,6 +12,34 @@ TARGET = "Target_Sleep"
 
 st.set_page_config(page_title="Social Media & Sleep", page_icon="🌙", layout="wide")
 
+st.markdown(
+    """
+    <style>
+    .block-container {padding-top: 2.4rem; padding-bottom: 3rem; max-width: 1180px;}
+    h1 {font-weight: 700; letter-spacing: -0.5px; color: #1F3347;}
+    h2, h3 {color: #1F3347; font-weight: 650;}
+    [data-testid="stCaptionContainer"] {color: #6B7F93;}
+    [data-testid="stMetric"] {
+        background: #FFFFFF; border: 1px solid #DCE7F1; border-radius: 14px;
+        padding: 16px 20px; box-shadow: 0 1px 3px rgba(31, 51, 71, 0.06);
+    }
+    [data-testid="stMetricValue"] {color: #2F6191; font-weight: 650;}
+    [data-testid="stMetricLabel"] {color: #5E7388;}
+    [data-testid="stForm"] {
+        background: #FFFFFF; border: 1px solid #DCE7F1; border-radius: 16px; padding: 1.4rem 1.6rem;
+    }
+    [data-testid="stTabs"] button[role="tab"] {font-size: 1.02rem; padding-bottom: 0.6rem;}
+    [data-testid="stFormSubmitButton"] button {
+        border-radius: 10px; padding: 0.55rem 1.8rem; font-weight: 600; border: none;
+    }
+    [data-testid="stAlert"] {border-radius: 12px; border: none;}
+    [data-testid="stDataFrame"] {border: 1px solid #DCE7F1; border-radius: 12px; overflow: hidden;}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+CHART_COLOR = "#6FA3CF"
+
 @st.cache_data
 def load_data(path):
     return pd.read_csv(path)
@@ -23,10 +51,10 @@ def load_model(path):
 df = load_data(DATA_FILE)
 model = load_model(MODEL_FILE)
 
-st.title("🌙 Mạng xã hội và nguy cơ mất ngủ")
+st.title("Mạng xã hội và nguy cơ mất ngủ")
 st.caption("Dashboard khám phá dữ liệu và minh họa dự đoán từ mô hình Random Forest đã huấn luyện.")
 
-tab_eda, tab_predict = st.tabs(["📊 Tổng quan dữ liệu", "🧠 Dự đoán nguy cơ"])
+tab_eda, tab_predict = st.tabs(["Tổng quan dữ liệu", "Dự đoán nguy cơ"])
 
 with tab_eda:
     st.subheader("Khám phá dữ liệu khảo sát")
@@ -78,13 +106,13 @@ with tab_eda:
         with left:
             st.markdown("**Phân bố nhãn mục tiêu**")
             label_counts = filtered[TARGET].value_counts().sort_index()
-            label_counts.index = ["Không thuộc nhóm nguy cơ (0)" if x == 0 else "Thuộc nhóm nguy cơ (1)" for x in label_counts.index]
-            st.bar_chart(label_counts)
+            label_counts.index = ["Lớp 0: Bình thường" if x == 0 else "Lớp 1: Nguy cơ cao" for x in label_counts.index]
+            st.bar_chart(label_counts, horizontal=True, height=320, color=CHART_COLOR)
         with right:
             st.markdown("**Số mẫu theo độ tuổi**")
-            st.bar_chart(filtered["Age"].value_counts().sort_index())
+            st.bar_chart(filtered["Age"].value_counts().sort_index(), height=320, color=CHART_COLOR)
         st.markdown("**Bảng dữ liệu sau lọc**")
-        st.dataframe(filtered, use_container_width=True, hide_index=True)
+        st.dataframe(filtered, width="stretch", hide_index=True)
     else:
         st.warning("Không có mẫu phù hợp với bộ lọc hiện tại. Hãy mở rộng tuổi, giới tính hoặc chọn nền tảng.")
 
@@ -152,7 +180,7 @@ with tab_predict:
         risk_prob = float(probability[class_one_index]) * 100
 
         if pred == 1:
-            st.error(f"Mô hình dự đoán: thuộc nhóm nguy cơ mất ngủ (Target_Sleep = 1). Xác suất mô hình: {risk_prob:.1f}%.")
+            st.error(f"Mô hình dự đoán: Lớp 1 - Nguy cơ mất ngủ cao (Target_Sleep = 1). Xác suất mô hình: {risk_prob:.1f}%.")
         else:
-            st.success(f"Mô hình dự đoán: không thuộc nhóm nguy cơ mất ngủ (Target_Sleep = 0). Xác suất mô hình cho nhóm nguy cơ: {risk_prob:.1f}%.")
+            st.success(f"Mô hình dự đoán: Lớp 0 - Bình thường, nguy cơ mất ngủ thấp (Target_Sleep = 0). Xác suất mô hình cho Lớp 1: {risk_prob:.1f}%.")
         st.caption("Xác suất là đầu ra của mô hình Random Forest trên bộ dữ liệu nghiên cứu; không thể diễn giải thành xác suất chẩn đoán lâm sàng.")
