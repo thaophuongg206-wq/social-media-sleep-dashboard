@@ -47,6 +47,73 @@ st.markdown(
 )
 CHART_COLOR = "#6FA3CF"
 
+# Ngưỡng dùng để đưa ra nhận xét và khuyến nghị cá nhân hóa.
+HIGH_SCORE = 4        # thanh trượt 1-5: từ 4 điểm trở lên là mức cao
+HIGH_TIME_CODE = 4    # mã thời gian 0-5: từ mã 4 (khoảng 4-5 giờ/ngày) trở lên là cao
+MANY_PLATFORMS = 6    # từ 6 nền tảng trở lên là dùng nhiều nền tảng
+TIME_LABELS = {
+    0: "dưới 1 giờ/ngày",
+    1: "từ 1 đến 2 giờ/ngày",
+    2: "từ 2 đến 3 giờ/ngày",
+    3: "từ 3 đến 4 giờ/ngày",
+    4: "từ 4 đến 5 giờ/ngày",
+    5: "trên 5 giờ/ngày",
+}
+
+
+def fmt_pct(value):
+    """Định dạng phần trăm kiểu Việt Nam, ví dụ 68,4%."""
+    return f"{value:.1f}".replace(".", ",") + "%"
+
+
+def build_advice(avg_time, num_platforms, platforms, scores):
+    """Trả về (danh sách yếu tố nổi bật, danh sách khuyến nghị) dựa trên đúng thông tin người dùng đã nhập."""
+    factors = []  # mỗi phần tử: (nội dung, mã khuyến nghị)
+    time_high = avg_time >= HIGH_TIME_CODE
+    uses_tiktok = "TikTok" in platforms
+    many_platforms = num_platforms >= MANY_PLATFORMS
+
+    extras = []
+    if uses_tiktok:
+        extras.append("có sử dụng nền tảng video ngắn (TikTok)")
+    if many_platforms:
+        extras.append(f"dùng nhiều nền tảng cùng lúc ({num_platforms} nền tảng)")
+    if time_high:
+        text = f"Thời gian sử dụng mạng xã hội cao ({TIME_LABELS[avg_time]})"
+        text += (" và " + " và ".join(extras)) if extras else ""
+        factors.append((text + ".", "time"))
+    elif extras:
+        text = " và ".join(extras)
+        factors.append((text[0].upper() + text[1:] + ".", "time"))
+
+    emotional = []
+    if scores["q13"] >= HIGH_SCORE:
+        emotional.append(f"lo âu ({scores['q13']}/5)")
+    if scores["q14"] >= HIGH_SCORE:
+        emotional.append(f"khó tập trung ({scores['q14']}/5)")
+    if scores["q18"] >= HIGH_SCORE:
+        emotional.append(f"buồn/khó chịu liên quan đến mạng xã hội ({scores['q18']}/5)")
+    if emotional:
+        joined = emotional[0] if len(emotional) == 1 else ", ".join(emotional[:-1]) + " và " + emotional[-1]
+        factors.append((f"Mức độ {joined} đang ở ngưỡng cao.", "relax"))
+
+    if scores["q9"] >= HIGH_SCORE:
+        factors.append((f"Thường xuyên lướt mạng xã hội không có mục đích rõ ràng ({scores['q9']}/5).", "habit"))
+
+    recommendation_text = {
+        "time": (
+            "**Giảm thời lượng lướt:** Đặt giới hạn thời gian dùng ứng dụng"
+            + (" (đặc biệt là TikTok)" if uses_tiktok else "")
+            + " còn dưới 2–3 giờ/ngày và ngắt màn hình ít nhất 45–60 phút trước khi ngủ."
+            if time_high else
+            "**Hạn chế lướt vào ban đêm:** Tránh lướt video ngắn và chuyển qua lại giữa nhiều ứng dụng vào buổi tối, "
+            "ngắt màn hình ít nhất 45–60 phút trước khi ngủ."
+        ),
+        "habit": "**Kiểm soát thói quen vô thức:** Bật chế độ không làm phiền vào buổi tối và để điện thoại xa giường ngủ để tránh mở máy theo thói quen.",
+        "relax": "**Thư giãn trước khi ngủ:** Thay việc lướt mạng xã hội khi lo âu bằng hít thở sâu, nghe nhạc nhẹ hoặc đọc sách giấy khoảng 15–20 phút.",
+    }
+    return factors, recommendation_text
+
 @st.cache_data
 def load_data(path):
     return pd.read_csv(path)
@@ -186,8 +253,51 @@ with tab_predict:
         class_one_index = list(model.classes_).index(1)
         risk_prob = float(probability[class_one_index]) * 100
 
+        pct = fmt_pct(risk_prob)
+        st.markdown("### Kết quả dự đoán")
         if pred == 1:
-            st.error(f"Mô hình dự đoán: Lớp 1 - Nguy cơ mất ngủ cao (Target_Sleep = 1). Xác suất mô hình: {risk_prob:.1f}%.")
+            st.error(f"**Nguy cơ mất ngủ: Cao ({pct})**")
         else:
-            st.success(f"Mô hình dự đoán: Lớp 0 - Bình thường, nguy cơ mất ngủ thấp (Target_Sleep = 0). Xác suất mô hình cho Lớp 1: {risk_prob:.1f}%.")
-        st.caption("Xác suất là đầu ra của mô hình Random Forest trên bộ dữ liệu nghiên cứu; không thể diễn giải thành xác suất chẩn đoán lâm sàng.")
+            st.success(f"**Nguy cơ mất ngủ: Thấp ({pct})**")
+        # Thanh tiến độ: đỏ khi nguy cơ cao, xanh lá khi nguy cơ thấp.
+        bar_color = "#D9534F" if pred == 1 else "#3E9B7A"
+        st.markdown(
+            f'<style>[data-testid="stProgressBarTrack"] > div {{background-color: {bar_color} !important;}}</style>',
+            unsafe_allow_html=True,
+        )
+        st.progress(min(max(risk_prob / 100, 0.0), 1.0), text=f"Xác suất nguy cơ mất ngủ theo mô hình: {pct}")
+
+        scores = {"q9": q9, "q13": q13, "q14": q14, "q18": q18}
+        factors, rec_text = build_advice(avg_time, num_platforms, platforms, scores)
+
+        if pred == 1:
+            if factors:
+                st.markdown("**Các yếu tố đang làm tăng nguy cơ ở bạn:**")
+                for text, _ in factors:
+                    st.markdown(f"- {text}")
+                st.markdown("**Khuyến nghị cá nhân hóa dành cho bạn:**")
+                for key in dict.fromkeys(k for _, k in factors):
+                    st.markdown(f"- {rec_text[key]}")
+            else:
+                st.markdown(
+                    "Chưa có chỉ số riêng lẻ nào ở mức cao (4–5 điểm). Dự đoán của mô hình dựa trên sự kết hợp "
+                    "của nhiều thông tin bạn đã nhập."
+                )
+                st.markdown("**Khuyến nghị cá nhân hóa dành cho bạn:**")
+                st.markdown("- Giữ giờ đi ngủ đều đặn và ngắt màn hình ít nhất 45–60 phút trước khi ngủ.")
+        else:
+            if factors:
+                shown = factors[:2]
+                st.markdown("**Điểm cần lưu ý:**")
+                for text, _ in shown:
+                    st.markdown(f"- {text}")
+                st.markdown("**Gợi ý dành cho bạn:**")
+                for key in dict.fromkeys(k for _, k in shown):
+                    st.markdown(f"- {rec_text[key]}")
+            else:
+                st.markdown("Các chỉ số bạn nhập đang ở mức ổn. Hãy duy trì thói quen ngủ hiện tại.")
+
+        st.caption(
+            "Lưu ý: Kết quả mang tính tham khảo từ mô hình học máy trên dữ liệu khảo sát, không thay thế chẩn đoán y khoa. "
+            "Xác suất hiển thị là đầu ra của mô hình Random Forest, không phải xác suất chẩn đoán lâm sàng."
+        )
